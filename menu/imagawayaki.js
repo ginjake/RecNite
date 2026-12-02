@@ -3,23 +3,28 @@
 const imagawayaki=(()=>{
   const saveKey="recnite.imagawayaki.v1";
   const facilities=[
-    {id:"baker",name:"見習いの焼き手",base:10,rate:1,unlock:0},
-    {id:"stall",name:"今川焼の屋台",base:80,rate:6,unlock:40},
-    {id:"shop",name:"商店街の直営店",base:450,rate:32,unlock:240},
-    {id:"factory",name:"今川焼工場",base:2400,rate:160,unlock:1200},
-    {id:"line",name:"全自動両面焼きライン",base:14000,rate:850,unlock:7000},
-    {id:"rail",name:"走る製餡列車",base:85000,rate:4600,unlock:42500},
-    {id:"geothermal",name:"地熱焼き大鉄板",base:520000,rate:25000,unlock:260000},
-    {id:"orbital",name:"軌道上の太陽炉",base:3200000,rate:135000,unlock:1600000},
-    {id:"lunar",name:"月面クレーター焼き型",base:20000000,rate:740000,unlock:10000000},
-    {id:"star",name:"恒星を包む鉄板",base:125000000,rate:4100000,unlock:62500000},
-    {id:"gravity",name:"ブラックホール餡詰め機",base:800000000,rate:23000000,unlock:400000000},
-    {id:"yesterday",name:"昨日に届ける出前機",base:5200000000,rate:130000000,unlock:2600000000},
-    {id:"parallel",name:"並行宇宙のれん分け本部",base:34000000000,rate:740000000,unlock:17000000000},
-    {id:"lexicon",name:"呼び名の数だけ増える辞典",base:225000000000,rate:4200000000,unlock:112500000000},
-    {id:"causality",name:"売れると過去で焼ける窯",base:1500000000000,rate:24000000000,unlock:750000000000},
-    {id:"origin",name:"ビッグバンの焼き直しボタン",base:10000000000000,rate:140000000000,unlock:5000000000000}
+    {id:"baker",name:"見習いの焼き手",rate:1,unlock:0},
+    {id:"stall",name:"今川焼の屋台",rate:6,unlock:40},
+    {id:"shop",name:"商店街の直営店",rate:32,unlock:240},
+    {id:"factory",name:"今川焼工場",rate:160,unlock:1200},
+    {id:"line",name:"全自動両面焼きライン",rate:850,unlock:7000},
+    {id:"rail",name:"走る製餡列車",rate:4600,unlock:42500},
+    {id:"geothermal",name:"地熱焼き大鉄板",rate:25000,unlock:260000},
+    {id:"orbital",name:"軌道上の太陽炉",rate:135000,unlock:1600000},
+    {id:"lunar",name:"月面クレーター焼き型",rate:740000,unlock:10000000},
+    {id:"star",name:"恒星を包む鉄板",rate:4100000,unlock:62500000},
+    {id:"gravity",name:"ブラックホール餡詰め機",rate:23000000,unlock:400000000},
+    {id:"yesterday",name:"昨日に届ける出前機",rate:130000000,unlock:2600000000},
+    {id:"parallel",name:"並行宇宙のれん分け本部",rate:740000000,unlock:17000000000},
+    {id:"lexicon",name:"呼び名の数だけ増える辞典",rate:4200000000,unlock:112500000000},
+    {id:"causality",name:"売れると過去で焼ける窯",rate:24000000000,unlock:750000000000},
+    {id:"origin",name:"ビッグバンの焼き直しボタン",rate:140000000000,unlock:5000000000000}
   ];
+  const firstPrices=[100n];
+  for(let i=1;i<facilities.length;i++){
+    const tier=BigInt(i+1);
+    firstPrices.push(firstPrices[i-1]*5n*tier);
+  }
   let state={stock:0,total:0,owned:facilities.map(()=>0),handLevel:0,trained:false,at:Date.now()};
   let writable=true;
   let language,shortNumber,fullNumber;
@@ -49,7 +54,13 @@ const imagawayaki=(()=>{
   function unitRate(i){return facilities[i].rate*(i===0 && state.trained?2:1);}
   function perSecond(){return state.owned.reduce((sum,count,i)=>sum+count*unitRate(i),0);}
   function pending(now){return Math.max(0,now-state.at)/1000*perSecond();}
-  function price(i){return Math.ceil(facilities[i].base*1.15**state.owned[i]);}
+  function price(i){
+    const owned=state.owned[i];
+    if(!Number.isFinite(1.1**owned))return Infinity;
+    // 11/10 のまま切り上げて、100個の次が浮動小数点誤差で111個になるのを防ぐ。
+    const exponent=BigInt(owned),denominator=10n**exponent;
+    return Number((firstPrices[i]*11n**exponent+denominator-1n)/denominator);
+  }
   function handPower(){return 2**state.handLevel;}
   function handPrice(){return 20*4**state.handLevel;}
 
@@ -164,7 +175,7 @@ const imagawayaki=(()=>{
         ${facilities.map((f,i)=>`<button class="bakery-offer facility-offer" data-stage="${Math.floor(i/4)}" data-griddle="${f.id}" disabled ${i?"hidden":""}>
           <span class="facility-icon" style="${spritePosition(i)}" aria-hidden="true"></span>
           <span class="facility-description"><strong>${f.name}</strong><small><span>所有</span> ${value("owned")} · +${value("unit")} <span>個／秒</span></small></span>
-          ${cost("price",String(f.base))}</button>`).join("")}
+          ${cost("price",format(price(i)))}</button>`).join("")}
         <small class="bakery-next"><span>次の設備の解放</span> · <span>累計生産</span> ${value("threshold","40")}</small>
         <h2>強化</h2>
         <button class="bakery-offer" data-griddle="hand" disabled><span><strong>多穴の焼き型</strong>
